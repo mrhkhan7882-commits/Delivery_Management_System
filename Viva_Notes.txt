@@ -1,0 +1,209 @@
+DELIVERY & DRIVER ALLOCATION MANAGEMENT SYSTEM
+VIVA NOTES AND TEAM LEAD EXPLANATION
+
+PROJECT FILES
+1. main.py
+   Displays the menu, receives user choices and calls the required functions.
+
+2. data.py
+   Stores the starter drivers, delivery tasks and configuration settings.
+
+3. validation.py
+   Checks task data, driver data, IDs and keyboard input.
+
+4. delivery_services.py
+   Contains driver allocation, delivery charge calculation, driver earnings,
+   task creation and task status updates.
+
+5. reports.py
+   Creates driver performance reports, zone reports and the delivery dashboard.
+
+HOW TO RUN
+1. Extract the project ZIP.
+2. Open the project folder in VS Code.
+3. Open the terminal in that folder.
+4. Run: python main.py
+
+PROJECT RULES
+- Five Python source files hold the program; test_delivery.py holds the tests.
+- Application data stays in Python dictionaries and lists.
+- No database, external package, API or web framework is used.
+- Data resets to the starter data when the program is restarted.
+
+DRIVER ALLOCATION
+A driver is eligible only when:
+- The driver record is valid.
+- The driver is available.
+- The driver's zone matches the task's zone.
+
+The driver with the highest rating is selected.
+If ratings are equal, the alphabetically smaller driver ID is selected.
+After assignment, the driver becomes unavailable.
+A task cannot be assigned more than once.
+
+DELIVERY CHARGE: PROGRESSIVE METHOD (METHOD B)
+Base delivery charge = $5.
+
+Distance charge:
+- First 5 km: $1.00 per km.
+- Next 5 km (from above 5 km through 10 km): $1.50 per km.
+- Every km above 10 km: $2.00 per km.
+
+The rates apply only to the kilometres inside each band.
+In the pricing helper, the second-band rate parameter is named
+rate_above_5_to_10 because it covers distances above 5 km through 10 km.
+
+Example for 12 km:
+(5 x $1.00) + (5 x $1.50) + (2 x $2.00)
+= $5 + $7.50 + $4
+= $16.50 distance charge.
+
+Normal delivery total:
+$5 base + $16.50 distance = $21.50.
+
+Urgent delivery:
+Add 25% of the base plus distance subtotal.
+For 12 km urgent:
+$21.50 + ($21.50 x 25%) = $26.875, displayed as $26.88.
+
+DRIVER EARNINGS: PROGRESSIVE METHOD (METHOD B)
+Base driver earning = $3.
+
+Distance earning:
+- First 5 km: $0.80 per km.
+- Next 5 km: $1.20 per km.
+- Every km above 10 km: $1.50 per km.
+
+Orders of $150 or more receive a 10% bonus on base earning plus distance earning.
+
+Example for 7 km and a $200 order:
+Distance earning = (5 x $0.80) + (2 x $1.20)
+= $4 + $2.40 = $6.40.
+Subtotal = $3 + $6.40 = $9.40.
+Bonus = $9.40 x 10% = $0.94.
+Total driver earning = $10.34.
+
+ROUNDING
+Money uses Python's Decimal, not floats. Each line (base, distance, surcharge or
+bonus) is rounded to cents with halves going up, and the total is the sum of the
+rounded lines, so the printed breakdown always adds up to the total.
+Example: 0.3 km urgent = 5.00 + 0.30 + 1.33 = $6.63.
+
+TASK STATUS WORKFLOW
+Only these transitions are allowed:
+pending -> assigned (through the assign driver function)
+assigned -> picked_up / failed / cancelled
+picked_up -> delivered / failed
+
+Delivered, failed and cancelled are final statuses.
+A task cannot be delivered before pickup.
+A driver becomes available again after the task is delivered, failed or cancelled.
+A pending task cannot be failed or cancelled directly; it must first be assigned to a driver.
+Every status except pending needs an assigned driver that exists and is valid.
+A task that is assigned or picked up needs its driver to be busy. An assigned task may be failed or cancelled before pickup, or reassigned to another available driver in the same zone.
+Records that break these rules are treated as invalid and skipped in reports.
+
+REPORTS
+Driver performance report includes:
+- Driver name and zone.
+- Total assigned tasks (every task given to the driver, including open and cancelled ones).
+- Delivered tasks.
+- Failed tasks.
+- Distance for delivered tasks only (failed and in-progress work is excluded).
+- Earnings from delivered tasks.
+- Completion rate.
+
+Completion rate = delivered tasks / (delivered tasks + failed tasks) x 100. In-progress assignments are excluded until they reach a final outcome.
+If the driver has no completed outcomes, completion rate is 0%.
+
+Dashboard includes:
+- Total tasks and counts by status (pending, assigned, picked up, delivered, failed, cancelled).
+- Total order value.
+- Estimated charges for open tasks (pending, assigned, picked up).
+- Earned revenue (delivered tasks only), shown separately.
+- Total driver earnings.
+- Top driver.
+- Highest revenue zone.
+- Average delivery distance.
+- Unassigned pending tasks: the count followed by the list of task IDs.
+- Available and busy drivers. Busy means assigned to an active task (assigned or picked_up); an unavailable/off-duty driver without an active task is not counted as busy.
+- Urgent deliveries.
+- Pending tasks with no eligible available driver right now.
+- Average order amount.
+- Longest delivery and highest-value order.
+
+Estimated charges and earned revenue are different:
+- Estimated charges: pending, assigned and picked_up tasks only.
+- Earned revenue: delivered tasks only.
+- Failed and cancelled tasks count as neither, because nothing was delivered.
+Zone totals and the Highest Revenue Zone use earned revenue only.
+
+REQUIRED PYTHON CONCEPTS
+- Variables, data types, type conversion.
+- Strings, formatting, numbers, operators and comparisons.
+- Lists, tuples, sets and dictionaries.
+- Conditionals and loops.
+- List and dictionary comprehensions.
+- Functions.
+- *args: calculate_total(*amounts) accepts many amounts.
+- **kwargs: pricing and earning functions accept optional settings.
+- Lambda: used to rank drivers in the dashboard.
+- LEGB: Python searches Local, Enclosing, Global and Built-in scopes.
+
+LEGB EXPLANATION
+- Local: a variable created inside the current function.
+- Enclosing: a variable in an outer function.
+- Global: a module-level name such as SETTINGS.
+- Built-in: Python names such as print(), len() and max().
+The functions read SETTINGS from data.py. They do not change the global settings.
+
+INVALID DATA HANDLING
+The project checks:
+- Invalid task ID and driver ID.
+- Missing task or driver fields.
+- Invalid driver name, zone, availability and rating.
+- Negative, non-numeric, NaN and infinite distance or order amount.
+- Values above the limits in data.py (1000 km, 10,000,000 order, 1,000,000 option),
+  because huge finite numbers overflow to infinity during pricing.
+- Zone names are compared ignoring case and all whitespace (for example, "A 1" matches "A1").
+- Invalid priority and task status.
+- No available driver in a zone.
+- Busy driver and driver-zone mismatch.
+- Duplicate task assignment and duplicate task ID.
+- Invalid status transition.
+- Attempt to process a delivered or failed task again.
+- Empty driver dictionary and empty delivery list.
+- Malformed task and driver records in reports.
+- Invalid configurable pricing values (unknown names, wrong types, negatives, NaN, infinity).
+- Task status that does not match its driver assignment.
+
+AUTOMATED TESTS
+Run: python -m unittest -v
+Covers allocation, rating ties, unavailable and wrong-zone drivers, duplicate
+assignment, driver release, forbidden transitions, driver/task consistency,
+numeric validation, revenue filtering, adding tasks and reassignment.
+
+DEMONSTRATION STEPS
+1. Choose option 1 to view starter tasks.
+2. Choose option 2 and enter TASK001.
+3. Press Enter at the driver ID prompt to use automatic allocation.
+   D001 (Ali) should be selected for zone A.
+4. Try assigning TASK001 again. It should be rejected.
+5. Choose option 3 and change TASK001 to picked_up.
+6. Choose option 3 again and change TASK001 to delivered.
+7. Choose option 4 to view the driver report.
+8. Choose option 5 to view zone reports.
+9. Choose option 6 to view the dashboard.
+10. Try an invalid task ID and an invalid status.
+11. Choose option 8 to add a new task (for example TASK004, zone A). It starts as pending.
+12. Choose option 2 to assign TASK004, then option 9 to reassign it to another
+    available driver in the same zone (or press Enter for the best one). Reassigning
+    frees the old driver and keeps the saved pricing.
+13. Choose option 3 and cancel the task. The driver becomes available again and the
+    dashboard shows it under Cancelled.
+14. Choose option 0 to exit.
+
+IMPORTANT
+The program keeps data in memory only. New tasks and status changes are lost
+when the program closes. This is expected because the assignment says to keep
+application data in Python data structures and does not require persistent storage.

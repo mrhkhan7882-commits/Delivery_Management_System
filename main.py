@@ -1,0 +1,184 @@
+"""
+main.py
+Program entry point. Run from this folder using: python main.py
+"""
+
+from data import (drivers, deliveries, SETTINGS, MAX_DISTANCE_KM, MAX_ORDER_AMOUNT)
+from validation import (
+    read_menu_choice, read_non_negative_number,
+    get_driver_by_id, get_task_by_id, validate_driver
+)
+from delivery_services import assign_driver, update_task_status, add_task, reassign_driver
+from reports import (
+    generate_driver_report, generate_zone_report,
+    generate_delivery_dashboard, list_all_tasks
+)
+
+
+def money(amount):
+    """Format a number as money."""
+    return SETTINGS["currency"] + format(amount, ".2f")
+
+
+def show_menu():
+    """Display the main menu."""
+    print("\n========== DELIVERY MANAGEMENT SYSTEM ==========")
+    print("1. View all delivery tasks")
+    print("2. Assign a driver to a task")
+    print("3. Update a task status")
+    print("4. View driver performance report")
+    print("5. View zone report")
+    print("6. View delivery dashboard")
+    print("7. View driver details")
+    print("8. Add a new delivery task")
+    print("9. Reassign an assigned task")
+    print("0. Exit")
+    print("=================================================")
+
+
+def handle_assignment():
+    task_id = input("Enter task ID: ").strip().upper()
+    driver_id = input(
+        "Enter driver ID (press Enter for automatic selection): "
+    ).strip().upper()
+
+    success, message = assign_driver(
+        drivers, deliveries, task_id, driver_id or None
+    )
+    print(message)
+
+    if success:
+        task = get_task_by_id(deliveries, task_id)
+        if task:
+            details = task["delivery_charge_details"]
+            print("\nDelivery charge breakdown:")
+            print("Base charge:", money(details["base_charge"]))
+            print("Progressive distance charge:", money(details["distance_charge"]))
+            print("Urgent surcharge:", money(details["priority_surcharge"]))
+            print("Final delivery charge:", money(details["total"]))
+            print("Estimated driver earning:", money(task["driver_earning"]))
+
+
+def handle_status_update():
+    task_id = input("Enter task ID: ").strip().upper()
+    new_status = input(
+        "Enter new status (picked_up, delivered, failed, cancelled): "
+    ).strip().lower()
+
+    _, message = update_task_status(
+        drivers, deliveries, task_id, new_status
+    )
+    print(message)
+
+
+def handle_add_task():
+    task_id = input("New task ID (example TASK004): ").strip().upper()
+    if get_task_by_id(deliveries, task_id) is not None:
+        print("A task with this ID already exists. Please choose a different ID.")
+        return
+
+    customer = input("Customer name: ").strip()
+    zone = input("Zone: ").strip()
+
+    while True:
+        distance = read_non_negative_number(
+            "Distance in km (max " + str(MAX_DISTANCE_KM) + "): ",
+            max_value=MAX_DISTANCE_KM,
+        )
+        if distance is not None:
+            break
+        print("Please re-enter the distance; your other entries are saved.")
+
+    while True:
+        order_amount = read_non_negative_number(
+            "Order amount (max " + str(MAX_ORDER_AMOUNT) + "): ",
+            max_value=MAX_ORDER_AMOUNT,
+        )
+        if order_amount is not None:
+            break
+        print("Please re-enter the order amount; your other entries are saved.")
+
+    while True:
+        priority = input("Priority (normal/urgent): ").strip().lower()
+        if priority in ("normal", "urgent"):
+            break
+        print("Priority must be normal or urgent.")
+
+    _, message = add_task(
+        deliveries, task_id, customer, zone,
+        distance, order_amount, priority
+    )
+    print(message)
+
+
+def handle_reassign_task():
+    task_id = input("Enter assigned task ID: ").strip().upper()
+    driver_id = input(
+        "New driver ID (press Enter for best available driver): "
+    ).strip().upper()
+    _, message = reassign_driver(
+        drivers, deliveries, task_id, driver_id or None
+    )
+    print(message)
+
+
+
+def show_driver_details():
+    driver_id = input("Enter driver ID: ").strip().upper()
+    driver = get_driver_by_id(drivers, driver_id)
+
+    if driver is None:
+        print("Driver ID was not found.")
+        return
+
+    valid, message = validate_driver(driver)
+    if not valid:
+        print("Cannot display this driver:", message)
+        return
+
+    availability = "Available" if driver["available"] else "Busy"
+    print("\nDriver ID:", driver_id)
+    print("Name:", driver["name"])
+    print("Zone:", driver["zone"])
+    print("Rating:", driver["rating"])
+    print("Availability:", availability)
+
+
+def main():
+    """Keep displaying the menu until the user selects Exit."""
+    print("Welcome to the Delivery & Driver Allocation Management System.")
+
+    while True:
+        show_menu()
+        choice = read_menu_choice()
+
+        if choice == 1:
+            list_all_tasks(deliveries)
+        elif choice == 2:
+            handle_assignment()
+        elif choice == 3:
+            handle_status_update()
+        elif choice == 4:
+            generate_driver_report(drivers, deliveries)
+        elif choice == 5:
+            generate_zone_report(drivers, deliveries)
+        elif choice == 6:
+            generate_delivery_dashboard(drivers, deliveries)
+        elif choice == 7:
+            show_driver_details()
+        elif choice == 8:
+            handle_add_task()
+        elif choice == 9:
+            handle_reassign_task()
+        elif choice == 0:
+            print("Thank you for using the Delivery Management System.")
+            break
+        elif choice is not None:
+            print("Invalid menu option. Choose a number from 0 to 9.")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (EOFError, KeyboardInterrupt):
+        print("\nProgram closed.")
