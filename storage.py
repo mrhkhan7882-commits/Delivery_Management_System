@@ -76,12 +76,16 @@ class Repository:
             if owns_connection:
                 connection.close()
 
-    def create_user(self, username, password_hash, role="admin"):
-        """Create a unique local account; store only its password hash."""
+    def create_initial_admin(self, username, password_hash):
+        """Atomically create the first administrator account exactly once."""
         with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            count = connection.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+            if count:
+                raise ValueError("Initial administrator setup has already been completed.")
             connection.execute(
                 "INSERT INTO users(username, password_hash, role) VALUES (?, ?, ?)",
-                (username, password_hash, role),
+                (username, password_hash, "admin"),
             )
 
     def get_user(self, username):
