@@ -5,6 +5,12 @@ Program entry point. Run from this folder using: python main.py
 
 from data import (drivers as starter_drivers, deliveries as starter_deliveries, SETTINGS, MAX_DISTANCE_KM, MAX_ORDER_AMOUNT)
 from storage import Repository
+from auth import authenticate, create_admin, require_role
+from getpass import getpass
+
+# Keep module-level collections for existing handlers and tests.
+drivers = starter_drivers
+deliveries = starter_deliveries
 from validation import (
     read_menu_choice, read_non_negative_number,
     get_driver_by_id, get_task_by_id, validate_driver
@@ -153,7 +159,43 @@ def main():
     print("Welcome to the Delivery & Driver Allocation Management System.")
     print("Saved data is loaded from the local SQLite database.")
 
+    # Bootstrap one administrator on first launch; subsequent runs require login.
+    if repository.user_count() == 0:
+        print("\\nFirst-time setup: create the administrator account.")
+        while True:
+            username = input("Administrator username: ").strip()
+            password = getpass("Administrator password (12+ characters): ")
+            confirmation = getpass("Confirm password: ")
+            if password != confirmation:
+                print("Passwords do not match. Try again.")
+                continue
+            try:
+                create_admin(repository, username, password)
+                print("Administrator account created.")
+                break
+            except ValueError as error:
+                print(str(error))
+                return
+
+    session = None
+    for attempt in range(3):
+        username = input("Username: ").strip()
+        password = getpass("Password: ")
+        session = authenticate(repository, username, password)
+        if session is not None:
+            break
+        print("Invalid username or password.")
+    if session is None:
+        print("Too many failed login attempts. Exiting.")
+        return
+    try:
+        require_role(session, "admin")
+    except PermissionError as error:
+        print(str(error))
+        return
+
     while True:
+        require_role(session, "admin")
         show_menu()
         choice = read_menu_choice()
 
