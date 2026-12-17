@@ -155,7 +155,6 @@ def main():
     """Keep displaying the menu and persist changes after every operation."""
     global drivers, deliveries
     repository = Repository()
-    drivers, deliveries = repository.load_state(starter_drivers, starter_deliveries)
     print("Welcome to the Delivery & Driver Allocation Management System.")
     print("Saved data is loaded from the local SQLite database.")
 
@@ -193,6 +192,9 @@ def main():
     except PermissionError as error:
         print(str(error))
         return
+
+    # Operational records are not read into application memory until login succeeds.
+    drivers, deliveries = repository.load_state(starter_drivers, starter_deliveries)
 
     while True:
         require_role(session, "admin")
