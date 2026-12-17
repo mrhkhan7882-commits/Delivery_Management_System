@@ -1,5 +1,6 @@
 import json
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 DEFAULT_DB_PATH = Path(__file__).with_name("delivery_management.db")
@@ -19,7 +20,7 @@ class Repository:
         return connection
 
     def _initialize(self):
-        with self._connect() as connection:
+        with closing(self._connect()) as connection, connection:
             connection.executescript(
                 "CREATE TABLE IF NOT EXISTS drivers (driver_id TEXT PRIMARY KEY, data TEXT NOT NULL);"
                 "CREATE TABLE IF NOT EXISTS deliveries (task_id TEXT PRIMARY KEY, data TEXT NOT NULL);"
@@ -31,7 +32,7 @@ class Repository:
 
     def load_state(self, default_drivers, default_deliveries):
         """Load saved records, seeding starter data exactly once for a new DB."""
-        with self._connect() as connection:
+        with closing(self._connect()) as connection, connection:
             initialized = connection.execute(
                 "SELECT value FROM app_meta WHERE key = ?", ("state_initialized",)
             ).fetchone()
@@ -74,7 +75,7 @@ class Repository:
 
     def create_initial_admin(self, username, password_hash):
         """Atomically create the first administrator account exactly once."""
-        with self._connect() as connection:
+        with closing(self._connect()) as connection, connection:
             connection.execute("BEGIN IMMEDIATE")
             count = connection.execute("SELECT COUNT(*) FROM users").fetchone()[0]
             if count:
@@ -85,7 +86,7 @@ class Repository:
             )
 
     def get_user(self, username):
-        with self._connect() as connection:
+        with closing(self._connect()) as connection, connection:
             row = connection.execute(
                 "SELECT username, password_hash, role, active FROM users WHERE username = ?",
                 (username,),
@@ -93,5 +94,5 @@ class Repository:
             return dict(row) if row else None
 
     def user_count(self):
-        with self._connect() as connection:
+        with closing(self._connect()) as connection, connection:
             return connection.execute("SELECT COUNT(*) FROM users").fetchone()[0]
