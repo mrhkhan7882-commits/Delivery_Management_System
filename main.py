@@ -3,7 +3,8 @@ main.py
 Program entry point. Run from this folder using: python main.py
 """
 
-from data import (drivers, deliveries, SETTINGS, MAX_DISTANCE_KM, MAX_ORDER_AMOUNT)
+from data import (drivers as starter_drivers, deliveries as starter_deliveries, SETTINGS, MAX_DISTANCE_KM, MAX_ORDER_AMOUNT)
+from storage import Repository
 from validation import (
     read_menu_choice, read_non_negative_number,
     get_driver_by_id, get_task_by_id, validate_driver
@@ -145,8 +146,12 @@ def show_driver_details():
 
 
 def main():
-    """Keep displaying the menu until the user selects Exit."""
+    """Keep displaying the menu and persist changes after every operation."""
+    global drivers, deliveries
+    repository = Repository()
+    drivers, deliveries = repository.load_state(starter_drivers, starter_deliveries)
     print("Welcome to the Delivery & Driver Allocation Management System.")
+    print("Saved data is loaded from the local SQLite database.")
 
     while True:
         show_menu()
@@ -175,6 +180,10 @@ def main():
             break
         elif choice is not None:
             print("Invalid menu option. Choose a number from 0 to 9.")
+
+        # Persist after each menu operation, including read-only operations. This
+        # keeps the save boundary simple and ensures mutations survive restarts.
+        repository.save_state(drivers, deliveries)
 
 
 if __name__ == "__main__":
