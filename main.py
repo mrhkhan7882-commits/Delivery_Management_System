@@ -160,7 +160,7 @@ def main():
 
     # Bootstrap one administrator on first launch; subsequent runs require login.
     if repository.user_count() == 0:
-        print("\\nFirst-time setup: create the administrator account.")
+        print("\nFirst-time setup: create the administrator account.")
         while True:
             username = input("Administrator username: ").strip()
             password = getpass("Administrator password (12+ characters): ")
