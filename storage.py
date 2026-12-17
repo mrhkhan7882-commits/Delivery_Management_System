@@ -24,7 +24,7 @@ class Repository:
                 "CREATE TABLE IF NOT EXISTS drivers (driver_id TEXT PRIMARY KEY, data TEXT NOT NULL);"
                 "CREATE TABLE IF NOT EXISTS deliveries (task_id TEXT PRIMARY KEY, data TEXT NOT NULL);"
                 "CREATE TABLE IF NOT EXISTS users (username TEXT PRIMARY KEY COLLATE NOCASE, "
-                "password_hash TEXT NOT NULL, role TEXT NOT NULL, "
+                "password_hash TEXT NOT NULL, role TEXT NOT NULL CHECK(role = 'admin'), "
                 "active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0, 1)));"
                 "CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);"
             )
@@ -37,10 +37,6 @@ class Repository:
             ).fetchone()
             if initialized is None:
                 self.save_state(default_drivers, default_deliveries, connection)
-                connection.execute(
-                    "INSERT INTO app_meta(key, value) VALUES (?, ?)",
-                    ("state_initialized", "1"),
-                )
                 return dict(default_drivers), [dict(task) for task in default_deliveries]
             driver_rows = connection.execute(
                 "SELECT driver_id, data FROM drivers ORDER BY driver_id"
