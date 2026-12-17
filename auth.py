@@ -1,4 +1,4 @@
-"""Password hashing and authentication for the local console application."""
+"""Password hashing and first-run administrator authentication."""
 import hashlib
 import hmac
 import os
@@ -32,8 +32,11 @@ def verify_password(password, encoded_hash):
         algorithm, iterations, salt_hex, digest_hex = encoded_hash.split("$")
         if algorithm != "pbkdf2_sha256" or not isinstance(password, str):
             return False
+        rounds = int(iterations)
+        if rounds < 100_000 or rounds > 2_000_000:
+            return False
         candidate = hashlib.pbkdf2_hmac(
-            "sha256", password.encode("utf-8"), bytes.fromhex(salt_hex), int(iterations)
+            "sha256", password.encode("utf-8"), bytes.fromhex(salt_hex), rounds
         )
         return hmac.compare_digest(candidate.hex(), digest_hex)
     except (AttributeError, TypeError, ValueError):
@@ -41,20 +44,18 @@ def verify_password(password, encoded_hash):
 
 
 def create_admin(repository, username, password):
-    """Create the first administrator only; subsequent accounts need a future admin workflow."""
-    if repository.user_count() != 0:
-        raise ValueError("Initial administrator setup has already been completed.")
+    """Create the one initial administrator account."""
     if not isinstance(username, str) or not username.strip() or len(username) > 80:
         raise ValueError("Username must contain 1-80 characters.")
-    repository.create_user(username.strip(), hash_password(password), "admin")
+    repository.create_initial_admin(username.strip(), hash_password(password))
 
 
 def authenticate(repository, username, password):
-    """Return an admin session for valid credentials, otherwise None."""
+    """Return an administrator session for valid credentials; otherwise None."""
     user = repository.get_user(username.strip()) if isinstance(username, str) else None
     if not user or not user["active"] or user["role"] != "admin":
         return None
-    if not isinstance(password, str) or not verify_password(password, user["password_hash"]):
+    if not verify_password(password, user["password_hash"]):
         return None
     return Session(user["username"], user["role"])
 
