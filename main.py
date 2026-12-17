@@ -7,10 +7,6 @@ from data import (drivers as starter_drivers, deliveries as starter_deliveries, 
 from storage import Repository
 from auth import authenticate, create_admin, require_role
 from getpass import getpass
-
-# Keep module-level collections for existing handlers and tests.
-drivers = starter_drivers
-deliveries = starter_deliveries
 from validation import (
     read_menu_choice, read_non_negative_number,
     get_driver_by_id, get_task_by_id, validate_driver
@@ -20,6 +16,10 @@ from reports import (
     generate_driver_report, generate_zone_report,
     generate_delivery_dashboard, list_all_tasks
 )
+
+# Keep module-level collections for existing handlers and tests.
+drivers = starter_drivers
+deliveries = starter_deliveries
 
 
 def money(amount):
