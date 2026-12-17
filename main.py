@@ -3,7 +3,10 @@ main.py
 Program entry point. Run from this folder using: python main.py
 """
 
-from data import (drivers, deliveries, SETTINGS, MAX_DISTANCE_KM, MAX_ORDER_AMOUNT)
+from data import (drivers as starter_drivers, deliveries as starter_deliveries, SETTINGS, MAX_DISTANCE_KM, MAX_ORDER_AMOUNT)
+from storage import Repository
+from auth import authenticate, create_admin, require_role
+from getpass import getpass
 from validation import (
     read_menu_choice, read_non_negative_number,
     get_driver_by_id, get_task_by_id, validate_driver
@@ -13,6 +16,10 @@ from reports import (
     generate_driver_report, generate_zone_report,
     generate_delivery_dashboard, list_all_tasks
 )
+
+# Keep module-level collections for existing handlers and tests.
+drivers = starter_drivers
+deliveries = starter_deliveries
 
 
 def money(amount):
@@ -145,10 +152,52 @@ def show_driver_details():
 
 
 def main():
-    """Keep displaying the menu until the user selects Exit."""
+    """Keep displaying the menu and persist changes after every operation."""
+    global drivers, deliveries
+    repository = Repository()
     print("Welcome to the Delivery & Driver Allocation Management System.")
+    print("Saved data is loaded from the local SQLite database.")
+
+    # Bootstrap one administrator on first launch; subsequent runs require login.
+    if repository.user_count() == 0:
+        print("\nFirst-time setup: create the administrator account.")
+        while True:
+            username = input("Administrator username: ").strip()
+            password = getpass("Administrator password (12+ characters): ")
+            confirmation = getpass("Confirm password: ")
+            if password != confirmation:
+                print("Passwords do not match. Try again.")
+                continue
+            try:
+                create_admin(repository, username, password)
+                print("Administrator account created.")
+                break
+            except ValueError as error:
+                print(str(error))
+                return
+
+    session = None
+    for attempt in range(3):
+        username = input("Username: ").strip()
+        password = getpass("Password: ")
+        session = authenticate(repository, username, password)
+        if session is not None:
+            break
+        print("Invalid username or password.")
+    if session is None:
+        print("Too many failed login attempts. Exiting.")
+        return
+    try:
+        require_role(session, "admin")
+    except PermissionError as error:
+        print(str(error))
+        return
+
+    # Operational records are not read into application memory until login succeeds.
+    drivers, deliveries = repository.load_state(starter_drivers, starter_deliveries)
 
     while True:
+        require_role(session, "admin")
         show_menu()
         choice = read_menu_choice()
 
@@ -175,6 +224,10 @@ def main():
             break
         elif choice is not None:
             print("Invalid menu option. Choose a number from 0 to 9.")
+
+        # Persist after each menu operation, including read-only operations. This
+        # keeps the save boundary simple and ensures mutations survive restarts.
+        repository.save_state(drivers, deliveries)
 
 
 if __name__ == "__main__":
