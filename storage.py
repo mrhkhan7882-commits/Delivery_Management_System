@@ -27,7 +27,13 @@ class Repository:
                 "CREATE TABLE IF NOT EXISTS users (username TEXT PRIMARY KEY COLLATE NOCASE, "
                 "password_hash TEXT NOT NULL, role TEXT NOT NULL CHECK(role = 'admin'), "
                 "active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0, 1)));"
-                "CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);""CREATE TABLE IF NOT EXISTS login_attempts ("username TEXT PRIMARY KEY COLLATE NOCASE, failed_attempts INTEGER NOT NULL DEFAULT 0 CHECK(failed_attempts >= 0), locked_until REAL NOT NULL DEFAULT 0 CHECK(locked_until >= 0));
+                "CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);"
+            )
+            connection.execute(
+                "CREATE TABLE IF NOT EXISTS login_attempts ("
+                "username TEXT PRIMARY KEY COLLATE NOCASE, "
+                "failed_attempts INTEGER NOT NULL DEFAULT 0 CHECK(failed_attempts >= 0), "
+                "locked_until REAL NOT NULL DEFAULT 0 CHECK(locked_until >= 0))"
             )
 
     def load_state(self, default_drivers, default_deliveries):
