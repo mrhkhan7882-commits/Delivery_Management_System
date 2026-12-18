@@ -64,6 +64,53 @@ class PersistenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             create_admin(self.repository, "other", "another-strong-password")
 
+    def test_five_failed_logins_lock_account_persistently(self):
+        create_admin(self.repository, "admin", "a-strong-admin-password")
+        for attempt in range(5):
+            self.assertIsNone(
+                authenticate(self.repository, "admin", "wrong-password", now=1000 + attempt)
+            )
+        state = self.repository.get_login_attempt_state("admin")
+        self.assertEqual(state["failed_attempts"], 5)
+        self.assertEqual(state["locked_until"], 1000 + 4 + 900)
+
+        reopened = Repository(self.database)
+        self.assertIsNone(
+            authenticate(reopened, "admin", "a-strong-admin-password", now=1000 + 5)
+        )
+
+    def test_lockout_expires_after_fifteen_minutes(self):
+        create_admin(self.repository, "admin", "a-strong-admin-password")
+        for attempt in range(5):
+            authenticate(self.repository, "admin", "wrong-password", now=2000 + attempt)
+        session = authenticate(
+            self.repository, "admin", "a-strong-admin-password", now=2000 + 4 + 900
+        )
+        self.assertIsNotNone(session)
+        self.assertEqual(self.repository.get_login_attempt_state("admin"),
+                         {"failed_attempts": 0, "locked_until": 0.0})
+
+    def test_successful_login_clears_failures_before_lockout(self):
+        create_admin(self.repository, "admin", "a-strong-admin-password")
+        for attempt in range(3):
+            authenticate(self.repository, "admin", "wrong-password", now=3000 + attempt)
+        self.assertEqual(
+            self.repository.get_login_attempt_state("admin")["failed_attempts"], 3
+        )
+        self.assertIsNotNone(
+            authenticate(self.repository, "admin", "a-strong-admin-password", now=3010)
+        )
+        self.assertEqual(self.repository.get_login_attempt_state("admin"),
+                         {"failed_attempts": 0, "locked_until": 0.0})
+
+    def test_lockout_is_case_insensitive_for_username(self):
+        create_admin(self.repository, "Admin", "a-strong-admin-password")
+        for attempt in range(5):
+            authenticate(self.repository, "ADMIN", "wrong-password", now=4000 + attempt)
+        self.assertIsNone(
+            authenticate(self.repository, "admin", "a-strong-admin-password", now=4010)
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
