@@ -1,4 +1,5 @@
 """Regression tests for SQLite persistence and administrator authentication."""
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
@@ -141,16 +142,15 @@ class PersistenceTests(unittest.TestCase):
         before = self.repository.load_state({}, [])
         invalid_backup = Path(self.temp_dir.name) / "invalid.sqlite3"
         invalid_backup.write_bytes(b"not a sqlite database")
-        with self.assertRaises(Exception):
+        with self.assertRaises(sqlite3.DatabaseError):
             self.repository.restore_from(invalid_backup)
         self.assertEqual(Repository(self.database).load_state({}, []), before)
 
     def test_restore_rejects_database_missing_application_tables(self):
         incomplete = Path(self.temp_dir.name) / "incomplete.sqlite3"
-        import sqlite3
         with sqlite3.connect(incomplete) as connection:
             connection.execute("CREATE TABLE unrelated (value TEXT)")
-        with self.assertRaises(Exception):
+        with self.assertRaises(sqlite3.DatabaseError):
             self.repository.restore_from(incomplete)
 
 
