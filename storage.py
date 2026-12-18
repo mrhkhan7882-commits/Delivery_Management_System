@@ -121,7 +121,7 @@ class Repository:
                 "SELECT failed_attempts, locked_until FROM login_attempts WHERE username = ?",
                 (username,),
             ).fetchone()
-            attempts = 0 if row is None or row["locked_until"] <= now else row["failed_attempts"]
+            attempts = 0 if row is None or (row["locked_until"] > 0 and row["locked_until"] <= now) else row["failed_attempts"]
             locked_until = row["locked_until"] if row is not None else 0.0
             if locked_until > now:
                 return locked_until
