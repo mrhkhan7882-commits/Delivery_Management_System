@@ -14,7 +14,9 @@ This change adds local persistence and administrator authentication to the conso
 ## Operational data
 - Driver and delivery records are stored in `delivery_management.db`.
 - Writes replace the saved operational snapshot within a SQLite transaction.
-- Back up the database regularly, restrict filesystem access, encrypt backups at rest, and test restores.
+- `Repository.backup_to(path)` uses SQLite's online backup API, creates a new backup without overwriting an existing path, and checks integrity.
+- `Repository.restore_from(path)` validates integrity and required application tables, creates a temporary database beside the live file, then atomically replaces it. Stop the application before restore; open connections and active processes must not be using the database.
+- Backups contain operational records and password hashes. Restrict filesystem access, encrypt backups at rest, keep copies separately, and test restores.
 
 ## Before live use
 Add database migrations, audited account management, network-aware rate limiting, secure session handling, audit logs, encrypted backups, monitoring, defined retention rules, and a security review. A public web/API deployment also needs TLS, CSRF protections where applicable, input and authorization checks at every endpoint, and recovery procedures. Do not enter real customer or driver personal data until these controls and applicable legal requirements have been reviewed.
