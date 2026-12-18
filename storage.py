@@ -1,5 +1,7 @@
 import json
+import os
 import sqlite3
+import tempfile
 from contextlib import closing
 from pathlib import Path
 
@@ -35,6 +37,93 @@ class Repository:
                 "failed_attempts INTEGER NOT NULL DEFAULT 0 CHECK(failed_attempts >= 0), "
                 "locked_until REAL NOT NULL DEFAULT 0 CHECK(locked_until >= 0))"
             )
+
+
+    def backup_to(self, destination):
+        """Create a consistent SQLite backup without overwriting an existing file."""
+        destination = Path(destination).expanduser().resolve()
+        source_path = Path(self.db_path).expanduser().resolve()
+        if destination == source_path:
+            raise ValueError("Backup destination must differ from the live database.")
+        if not destination.parent.is_dir():
+            raise FileNotFoundError("Backup directory does not exist.")
+        # Exclusive creation prevents accidentally overwriting an earlier backup.
+        with destination.open("xb"):
+            pass
+        source = target = None
+        try:
+            source = self._connect()
+            target = sqlite3.connect(str(destination))
+            source.backup(target)
+            result = target.execute("PRAGMA integrity_check").fetchone()[0]
+            if result != "ok":
+                raise sqlite3.DatabaseError("Created backup failed SQLite integrity_check.")
+        except Exception:
+            if destination.exists():
+                destination.unlink()
+            raise
+        finally:
+            if target is not None:
+                target.close()
+            if source is not None:
+                source.close()
+        return destination
+
+    def restore_from(self, backup_path):
+        """Validate a backup and atomically replace the live database with it."""
+        backup_path = Path(backup_path).expanduser().resolve()
+        database_path = Path(self.db_path).expanduser().resolve()
+        if backup_path == database_path:
+            raise ValueError("Restore source must differ from the live database.")
+        if not backup_path.is_file():
+            raise FileNotFoundError("Backup file does not exist.")
+
+        required_tables = {"drivers", "deliveries", "users", "app_meta", "login_attempts"}
+        source = None
+        temporary_path = None
+        try:
+            source = sqlite3.connect("file:" + backup_path.as_posix() + "?mode=ro", uri=True)
+            integrity = source.execute("PRAGMA integrity_check").fetchone()[0]
+            if integrity != "ok":
+                raise sqlite3.DatabaseError("Backup failed SQLite integrity_check.")
+            tables = {
+                row[0] for row in source.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table'"
+                )
+            }
+            if not required_tables.issubset(tables):
+                raise sqlite3.DatabaseError("Backup is missing required application tables.")
+
+            if not database_path.parent.is_dir():
+                raise FileNotFoundError("Database directory does not exist.")
+            descriptor, temporary_name = tempfile.mkstemp(
+                prefix=database_path.name + ".restore-",
+                suffix=".tmp",
+                dir=str(database_path.parent),
+            )
+            os.close(descriptor)
+            temporary_path = Path(temporary_name)
+            target = sqlite3.connect(str(temporary_path))
+            try:
+                source.backup(target)
+                restored_integrity = target.execute("PRAGMA integrity_check").fetchone()[0]
+                if restored_integrity != "ok":
+                    raise sqlite3.DatabaseError("Restored copy failed SQLite integrity_check.")
+            finally:
+                target.close()
+        except Exception:
+            if temporary_path is not None and temporary_path.exists():
+                temporary_path.unlink()
+            raise
+        finally:
+            if source is not None:
+                source.close()
+
+        # The temporary file is in the same directory, making replacement atomic
+        # on the same filesystem. Call only when the application is not running.
+        os.replace(temporary_path, database_path)
+        return database_path
+
 
     def load_state(self, default_drivers, default_deliveries):
         """Load saved records, seeding starter data exactly once for a new DB."""
