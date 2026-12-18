@@ -228,3 +228,14 @@ class Repository:
         """Clear the failed-login counter after a successful authentication."""
         with closing(self._connect()) as connection, connection:
             connection.execute("DELETE FROM login_attempts WHERE username = ?", (username,))
+
+    def update_password_hash(self, username, password_hash):
+        """Replace an existing administrator password hash."""
+        with closing(self._connect()) as connection, connection:
+            cursor = connection.execute(
+                "UPDATE users SET password_hash = ? WHERE username = ? AND active = 1 AND role = 'admin'",
+                (password_hash, username),
+            )
+            if cursor.rowcount != 1:
+                raise ValueError("Administrator account was not found or is inactive.")
+            connection.execute("DELETE FROM login_attempts WHERE username = ?", (username,))

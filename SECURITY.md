@@ -8,6 +8,7 @@ This change adds local persistence and administrator authentication to the conso
 - Passwords must contain at least 12 characters.
 - After five failed attempts for a username, further login is blocked for 15 minutes. The counter and lock expiry are stored in SQLite and survive application restarts.
 - A successful login clears the failed-attempt counter. This per-username protection is for the local console, not a substitute for IP/device throttling on a network service.
+- Administrators can change their password from menu option 10 after verifying the current password; the new password must be different and satisfy the 12-character minimum.
 - Only an administrator account is supported by this console release. Driver and customer workflows are not yet implemented.
 - Keep the SQLite database file private and never commit it.
 

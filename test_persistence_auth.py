@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from auth import authenticate, create_admin, hash_password, require_role, verify_password
+from auth import authenticate, change_admin_password, create_admin, hash_password, require_role, verify_password
 from storage import Repository
 
 
@@ -152,6 +152,33 @@ class PersistenceTests(unittest.TestCase):
             connection.execute("CREATE TABLE unrelated (value TEXT)")
         with self.assertRaises(sqlite3.DatabaseError):
             self.repository.restore_from(incomplete)
+
+
+    def test_admin_can_change_password_after_current_password_verification(self):
+        create_admin(self.repository, "admin", "a-strong-admin-password")
+        change_admin_password(
+            self.repository, "admin", "a-strong-admin-password",
+            "a-different-strong-password"
+        )
+        self.assertIsNone(authenticate(self.repository, "admin", "a-strong-admin-password"))
+        self.assertIsNotNone(authenticate(self.repository, "admin", "a-different-strong-password"))
+
+    def test_admin_password_change_rejects_wrong_current_password(self):
+        create_admin(self.repository, "admin", "a-strong-admin-password")
+        with self.assertRaisesRegex(ValueError, "Current password"):
+            change_admin_password(
+                self.repository, "admin", "wrong-current-password",
+                "a-different-strong-password"
+            )
+        self.assertIsNotNone(authenticate(self.repository, "admin", "a-strong-admin-password"))
+
+    def test_admin_password_change_rejects_reusing_current_password(self):
+        create_admin(self.repository, "admin", "a-strong-admin-password")
+        with self.assertRaisesRegex(ValueError, "different"):
+            change_admin_password(
+                self.repository, "admin", "a-strong-admin-password",
+                "a-strong-admin-password"
+            )
 
 
 if __name__ == "__main__":

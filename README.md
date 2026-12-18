@@ -14,7 +14,7 @@ Python 3.8 or newer. No third-party packages are required; SQLite and password h
 python main.py
 ```
 
-On first launch, create the administrator account when prompted. On later launches, sign in with that account. The local database is created as `delivery_management.db` in the project folder. Do not delete it unless you intend to reset the application data.
+On first launch, create the administrator account when prompted. On later launches, sign in with that account. Use menu option 10 to change the administrator password; the current password is required and the new password must be different and at least 12 characters. The local database is created as `delivery_management.db` in the project folder. Do not delete it unless you intend to reset the application data.
 
 ## Database backup and recovery
 
