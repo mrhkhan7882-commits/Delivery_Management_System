@@ -40,6 +40,7 @@ def show_menu():
     print("8. Add a new delivery task")
     print("9. Reassign an assigned task")
     print("10. Change administrator password")
+    print("11. View recent security audit events")
     print("0. Exit")
     print("=================================================")
 
@@ -168,6 +169,12 @@ def handle_change_admin_password(repository, session):
         print(str(error))
 
 
+def handle_audit_events(repository):
+    """Display a bounded list of security events without credential data."""
+    for event in repository.list_audit_events(50):
+        print("{occurred_at} | {username} | {event_type} | {outcome} | {details}".format(**event))
+
+
 def main():
     """Keep displaying the menu and persist changes after every operation."""
     global drivers, deliveries
@@ -238,11 +245,13 @@ def main():
             handle_reassign_task()
         elif choice == 10:
             handle_change_admin_password(repository, session)
+        elif choice == 11:
+            handle_audit_events(repository)
         elif choice == 0:
             print("Thank you for using the Delivery Management System.")
             break
         elif choice is not None:
-            print("Invalid menu option. Choose a number from 0 to 10.")
+            print("Invalid menu option. Choose a number from 0 to 11.")
 
         # Persist after each menu operation, including read-only operations. This
         # keeps the save boundary simple and ensures mutations survive restarts.

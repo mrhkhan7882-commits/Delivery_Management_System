@@ -14,7 +14,7 @@ Python 3.8 or newer. No third-party packages are required; SQLite and password h
 python main.py
 ```
 
-On first launch, create the administrator account when prompted. On later launches, sign in with that account. Use menu option 10 to change the administrator password; the current password is required and the new password must be different and at least 12 characters. The local database is created as `delivery_management.db` in the project folder. Do not delete it unless you intend to reset the application data.
+On first launch, create the administrator account when prompted. On later launches, sign in with that account. Use menu option 10 to change the administrator password and option 11 to review recent security audit events; the current password is required and the new password must be different and at least 12 characters. The local database is created as `delivery_management.db` in the project folder. Do not delete it unless you intend to reset the application data.
 
 ## Database backup and recovery
 
@@ -82,3 +82,8 @@ rejected. Zones match ignoring case and all whitespace (for example, "A 1" match
 ## Scope
 
 Learning project: local SQLite persistence and administrator login are included. Driver/customer accounts, a web interface, production deployment hardening, and managed database migrations are not included.
+
+
+## Security audit trail
+
+The application records administrator login successes, login failures, lockout blocks, and successful password changes in SQLite. Menu option 11 displays the latest 50 events. Events contain timestamps, usernames, event types, outcomes and short details only; passwords and password hashes are never written to the audit table. Protect the database file because it contains both operational records and security metadata.

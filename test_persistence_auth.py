@@ -181,5 +181,27 @@ class PersistenceTests(unittest.TestCase):
             )
 
 
+    def test_authentication_events_are_audited_without_credentials(self):
+        create_admin(self.repository, "admin", "a-strong-admin-password")
+        authenticate(self.repository, "admin", "wrong-password", now=5000)
+        authenticate(self.repository, "admin", "a-strong-admin-password", now=5001)
+        events = self.repository.list_audit_events()
+        self.assertEqual([event["outcome"] for event in events[:2]], ["success", "failure"])
+        self.assertTrue(all("password" not in str(event).lower() for event in events))
+
+    def test_audit_event_limit_is_validated(self):
+        with self.assertRaises(ValueError):
+            self.repository.list_audit_events(0)
+        with self.assertRaises(ValueError):
+            self.repository.list_audit_events(1001)
+
+    def test_password_change_is_audited(self):
+        create_admin(self.repository, "admin", "a-strong-admin-password")
+        change_admin_password(self.repository, "admin", "a-strong-admin-password",
+                              "a-different-strong-password")
+        event = self.repository.list_audit_events(1)[0]
+        self.assertEqual(event["event_type"], "password_change")
+        self.assertEqual(event["outcome"], "success")
+
 if __name__ == "__main__":
     unittest.main()

@@ -62,6 +62,7 @@ def authenticate(repository, username, password, *, now=None):
 
     state = repository.get_login_attempt_state(username)
     if state["locked_until"] > now:
+        repository.record_audit_event(username, "login", "blocked", "Account lockout active")
         return None
 
     user = repository.get_user(username)
@@ -75,9 +76,11 @@ def authenticate(repository, username, password, *, now=None):
         repository.record_login_failure(
             username, now, MAX_LOGIN_ATTEMPTS, LOGIN_LOCKOUT_SECONDS
         )
+        repository.record_audit_event(username, "login", "failure")
         return None
 
     repository.clear_login_attempts(username)
+    repository.record_audit_event(username, "login", "success")
     return Session(user["username"], user["role"])
 
 
@@ -99,3 +102,4 @@ def change_admin_password(repository, username, current_password, new_password):
         raise ValueError("New password must be different from the current password.")
     new_hash = hash_password(new_password)
     repository.update_password_hash(username, new_hash)
+    repository.record_audit_event(username, "password_change", "success")
