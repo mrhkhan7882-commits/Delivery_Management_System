@@ -21,3 +21,8 @@ This change adds local persistence and administrator authentication to the conso
 
 ## Before live use
 Add database migrations, audited account management, network-aware rate limiting, secure session handling, audit logs, encrypted backups, monitoring, defined retention rules, and a security review. A public web/API deployment also needs TLS, CSRF protections where applicable, input and authorization checks at every endpoint, and recovery procedures. Do not enter real customer or driver personal data until these controls and applicable legal requirements have been reviewed.
+
+
+## Audit events
+
+Administrator login successes, failures, active-lockout blocks and successful password changes are recorded in the SQLite audit_events table. Audit records must not contain passwords, password hashes, session tokens, or customer-sensitive payloads. Restrict access to the database file and retain audit data according to an explicit operational policy.
