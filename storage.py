@@ -38,6 +38,13 @@ class Repository:
                 "locked_until REAL NOT NULL DEFAULT 0 CHECK(locked_until >= 0))"
             )
 
+            connection.execute(
+                "CREATE TABLE IF NOT EXISTS audit_events ("
+                "event_id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                "occurred_at TEXT NOT NULL, username TEXT NOT NULL, "
+                "event_type TEXT NOT NULL, outcome TEXT NOT NULL, details TEXT NOT NULL DEFAULT '')"
+            )
+
 
     def backup_to(self, destination):
         """Create a consistent SQLite backup without overwriting an existing file."""
@@ -239,3 +246,25 @@ class Repository:
             if cursor.rowcount != 1:
                 raise ValueError("Administrator account was not found or is inactive.")
             connection.execute("DELETE FROM login_attempts WHERE username = ?", (username,))
+
+    def record_audit_event(self, username, event_type, outcome, details="", occurred_at=None):
+        """Persist a security event without storing credentials or sensitive payloads."""
+        import datetime
+        timestamp = occurred_at or datetime.datetime.now(datetime.timezone.utc).isoformat()
+        with closing(self._connect()) as connection, connection:
+            connection.execute(
+                "INSERT INTO audit_events(occurred_at, username, event_type, outcome, details) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (timestamp, username[:80], event_type[:80], outcome[:40], details[:240]),
+            )
+
+    def list_audit_events(self, limit=100):
+        """Return the newest audit events, bounded to a safe result size."""
+        if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 1000:
+            raise ValueError("Audit event limit must be between 1 and 1000.")
+        with closing(self._connect()) as connection, connection:
+            rows = connection.execute(
+                "SELECT event_id, occurred_at, username, event_type, outcome, details "
+                "FROM audit_events ORDER BY event_id DESC LIMIT ?", (limit,)
+            ).fetchall()
+            return [dict(row) for row in rows]
