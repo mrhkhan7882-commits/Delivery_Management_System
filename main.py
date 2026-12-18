@@ -5,7 +5,7 @@ Program entry point. Run from this folder using: python main.py
 
 from data import (drivers as starter_drivers, deliveries as starter_deliveries, SETTINGS, MAX_DISTANCE_KM, MAX_ORDER_AMOUNT)
 from storage import Repository
-from auth import authenticate, create_admin, require_role
+from auth import authenticate, change_admin_password, create_admin, require_role
 from getpass import getpass
 from validation import (
     read_menu_choice, read_non_negative_number,
@@ -39,6 +39,7 @@ def show_menu():
     print("7. View driver details")
     print("8. Add a new delivery task")
     print("9. Reassign an assigned task")
+    print("10. Change administrator password")
     print("0. Exit")
     print("=================================================")
 
@@ -151,6 +152,22 @@ def show_driver_details():
     print("Availability:", availability)
 
 
+
+def handle_change_admin_password(repository, session):
+    """Prompt for current and new password without echoing secrets."""
+    current_password = getpass("Current password: ")
+    new_password = getpass("New password (12+ characters): ")
+    confirmation = getpass("Confirm new password: ")
+    if new_password != confirmation:
+        print("New passwords do not match.")
+        return
+    try:
+        change_admin_password(repository, session.username, current_password, new_password)
+        print("Administrator password changed successfully.")
+    except ValueError as error:
+        print(str(error))
+
+
 def main():
     """Keep displaying the menu and persist changes after every operation."""
     global drivers, deliveries
@@ -219,11 +236,13 @@ def main():
             handle_add_task()
         elif choice == 9:
             handle_reassign_task()
+        elif choice == 10:
+            handle_change_admin_password(repository, session)
         elif choice == 0:
             print("Thank you for using the Delivery Management System.")
             break
         elif choice is not None:
-            print("Invalid menu option. Choose a number from 0 to 9.")
+            print("Invalid menu option. Choose a number from 0 to 10.")
 
         # Persist after each menu operation, including read-only operations. This
         # keeps the save boundary simple and ensures mutations survive restarts.
