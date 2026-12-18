@@ -112,5 +112,47 @@ class PersistenceTests(unittest.TestCase):
         )
 
 
+    def test_backup_and_restore_round_trip(self):
+        drivers = {"D1": {"name": "Ali", "available": True}}
+        tasks = [{"id": "T1", "status": "pending"}]
+        self.repository.save_state(drivers, tasks)
+        backup = Path(self.temp_dir.name) / "backups" / "snapshot.sqlite3"
+        backup.parent.mkdir()
+        self.repository.backup_to(backup)
+
+        self.repository.save_state({"D2": {"name": "Sara"}}, [{"id": "T2"}])
+        self.repository.restore_from(backup)
+        restored = Repository(self.database)
+        self.assertEqual(restored.load_state({}, []), (drivers, tasks))
+
+    def test_backup_refuses_to_overwrite_existing_file(self):
+        backup = Path(self.temp_dir.name) / "existing.sqlite3"
+        backup.write_bytes(b"keep this file")
+        with self.assertRaises(FileExistsError):
+            self.repository.backup_to(backup)
+        self.assertEqual(backup.read_bytes(), b"keep this file")
+
+    def test_backup_refuses_live_database_as_destination(self):
+        with self.assertRaises(ValueError):
+            self.repository.backup_to(self.database)
+
+    def test_restore_rejects_invalid_backup_without_changing_live_database(self):
+        self.repository.save_state({"D1": {"name": "Original"}}, [{"id": "T1"}])
+        before = self.repository.load_state({}, [])
+        invalid_backup = Path(self.temp_dir.name) / "invalid.sqlite3"
+        invalid_backup.write_bytes(b"not a sqlite database")
+        with self.assertRaises(Exception):
+            self.repository.restore_from(invalid_backup)
+        self.assertEqual(Repository(self.database).load_state({}, []), before)
+
+    def test_restore_rejects_database_missing_application_tables(self):
+        incomplete = Path(self.temp_dir.name) / "incomplete.sqlite3"
+        import sqlite3
+        with sqlite3.connect(incomplete) as connection:
+            connection.execute("CREATE TABLE unrelated (value TEXT)")
+        with self.assertRaises(Exception):
+            self.repository.restore_from(incomplete)
+
+
 if __name__ == "__main__":
     unittest.main()
