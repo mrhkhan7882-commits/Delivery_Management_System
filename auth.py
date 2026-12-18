@@ -86,3 +86,16 @@ def require_role(session, *allowed_roles):
     if session is None or session.role not in allowed_roles:
         raise PermissionError("Your account does not have permission for this action.")
     return True
+
+
+def change_admin_password(repository, username, current_password, new_password):
+    """Change an administrator password only after verifying the current password."""
+    user = repository.get_user(username)
+    if not user or not user["active"] or user["role"] != "admin":
+        raise ValueError("Administrator account was not found or is inactive.")
+    if not verify_password(current_password, user["password_hash"]):
+        raise ValueError("Current password is incorrect.")
+    new_hash = hash_password(new_password)
+    if hmac.compare_digest(new_hash, user["password_hash"]):
+        raise ValueError("New password must be different from the current password.")
+    repository.update_password_hash(username, new_hash)
