@@ -1,10 +1,13 @@
-"""Password hashing and first-run administrator authentication."""
+"""Password hashing and administrator authentication with persistent lockout."""
 import hashlib
 import hmac
 import os
+import time
 from dataclasses import dataclass
 
 PBKDF2_ITERATIONS = 310_000
+MAX_LOGIN_ATTEMPTS = 5
+LOGIN_LOCKOUT_SECONDS = 15 * 60
 
 
 @dataclass(frozen=True)
@@ -45,18 +48,36 @@ def verify_password(password, encoded_hash):
 
 def create_admin(repository, username, password):
     """Create the one initial administrator account."""
-    if not isinstance(username, str) or not username.strip() or len(username) > 80:
+    if not isinstance(username, str) or not username.strip() or len(username.strip()) > 80:
         raise ValueError("Username must contain 1-80 characters.")
     repository.create_initial_admin(username.strip(), hash_password(password))
 
 
-def authenticate(repository, username, password):
-    """Return an administrator session for valid credentials; otherwise None."""
-    user = repository.get_user(username.strip()) if isinstance(username, str) else None
-    if not user or not user["active"] or user["role"] != "admin":
+def authenticate(repository, username, password, *, now=None):
+    """Authenticate an administrator and enforce a persistent per-username lockout."""
+    if not isinstance(username, str) or not username.strip() or len(username.strip()) > 80:
         return None
-    if not verify_password(password, user["password_hash"]):
+    username = username.strip()
+    now = time.time() if now is None else now
+
+    state = repository.get_login_attempt_state(username)
+    if state["locked_until"] > now:
         return None
+
+    user = repository.get_user(username)
+    valid_user = bool(user and user["active"] and user["role"] == "admin")
+    encoded_hash = user["password_hash"] if valid_user else hash_password(
+        "dummy-password-used-for-timing"
+    )
+    password_matches = verify_password(password, encoded_hash)
+
+    if not valid_user or not password_matches:
+        repository.record_login_failure(
+            username, now, MAX_LOGIN_ATTEMPTS, LOGIN_LOCKOUT_SECONDS
+        )
+        return None
+
+    repository.clear_login_attempts(username)
     return Session(user["username"], user["role"])
 
 
