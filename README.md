@@ -16,6 +16,21 @@ python main.py
 
 On first launch, create the administrator account when prompted. On later launches, sign in with that account. The local database is created as `delivery_management.db` in the project folder. Do not delete it unless you intend to reset the application data.
 
+## Database backup and recovery
+
+Use the repository API from a Python maintenance script or trusted admin workflow:
+
+```python
+from storage import Repository
+
+repository = Repository()
+repository.backup_to("backups/delivery-backup.sqlite3")  # creates; never overwrites
+# Restore only while the application is stopped:
+repository.restore_from("backups/delivery-backup.sqlite3")
+```
+
+The backup directory must already exist. Restore checks SQLite integrity and required application tables, builds a temporary replacement beside the live database, then atomically replaces it. Stop the application before restoring and keep an additional copy of the database and backups. Backup files contain operational data and password hashes; restrict filesystem access and encrypt them at rest. This is a low-level maintenance API, not yet an interactive menu feature.
+
 ## Run the tests
 
 ```
