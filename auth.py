@@ -95,7 +95,7 @@ def change_admin_password(repository, username, current_password, new_password):
         raise ValueError("Administrator account was not found or is inactive.")
     if not verify_password(current_password, user["password_hash"]):
         raise ValueError("Current password is incorrect.")
-    new_hash = hash_password(new_password)
-    if hmac.compare_digest(new_hash, user["password_hash"]):
+    if verify_password(new_password, user["password_hash"]):
         raise ValueError("New password must be different from the current password.")
+    new_hash = hash_password(new_password)
     repository.update_password_hash(username, new_hash)
